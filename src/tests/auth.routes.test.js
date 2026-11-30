@@ -468,7 +468,7 @@ describe('AUTH Routes', () => {
 
             expect(res.body).toBeDefined();
             expect(res.body).toHaveProperty('message');
-            expect(res.body.message).toEqual("Auth failure - Access token malformed");
+            expect(res.body.message).toEqual("Auth failure - Auth token malformed");
 
         });
 
@@ -499,7 +499,7 @@ describe('AUTH Routes', () => {
 
         });
 
-        it('should return status 400, if the refreshToken is missing or incorrect', async () => {
+        it('should return status 401, if the refreshToken is missing or incorrect', async () => {
 
            /**
             * Generate some tokens to use
@@ -518,16 +518,16 @@ describe('AUTH Routes', () => {
             /**
              * Check the response is as expected
              */
-            expect(res.statusCode).toBe(400);
+            expect(res.statusCode).toBe(401);
             expect(res.headers['content-type']).toMatch(/json/);
 
             expect(res.body).toBeDefined();
             expect(res.body).toHaveProperty('message');
-            expect(res.body.message).toEqual("Logout failure. Missing refresh token");
+            expect(res.body.message).toEqual("Auth failure - missing refresh token");
 
         });
 
-        it('should return status 400, if the Cookie header missing', async () => {
+        it('should return status 401, if the Cookie header missing', async () => {
 
            /**
             * Generate some tokens to use
@@ -545,12 +545,12 @@ describe('AUTH Routes', () => {
             /**
              * Check the response is as expected
              */
-            expect(res.statusCode).toBe(400);
+            expect(res.statusCode).toBe(401);
             expect(res.headers['content-type']).toMatch(/json/);
 
             expect(res.body).toBeDefined();
             expect(res.body).toHaveProperty('message');
-            expect(res.body.message).toEqual("Logout failure. Missing refresh token");
+            expect(res.body.message).toEqual("Auth failure - missing refresh token");
 
         });
 
