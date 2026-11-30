@@ -21,7 +21,7 @@ export const validateToken = async (req, res, next) => {
 
         if(!token){
             logger.log('error', 'Auth failure - missing access token');
-            res.headers.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Missing access token"');
+            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Missing access token"');
             return res.status(401).json({ message: 'Auth failure - missing access token' });
         }
 
@@ -43,11 +43,11 @@ export const validateToken = async (req, res, next) => {
 
         /** Check the error message */
         if(err.name === "TokenExpiredError"){
-            res.headers.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token expired"');
+            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token expired"');
             return res.status(401).json({ message: 'Auth failure - Access token expired' });
         }
         else if (err.name === "JsonWebTokenError"){
-             res.headers.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token malformed"');
+            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token malformed"');
             return res.status(401).json({ message: 'Auth failure - Access token malformed' });
         } else {
             return res.status(500).json({ message: 'Internal Server Failure. Please try again later.'})
