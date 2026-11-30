@@ -2,6 +2,16 @@
  * @swagger
  * components:
  * 
+ *   securitySchemes:
+ *     bearerAuth:
+ *       type: http
+ *       scheme: bearer
+ *       bearerFormat: JWT
+ *     refreshAuth:
+ *        type: JWT
+ *        in: cookie
+ *        name: refreshToken
+ * 
  *   schemas:
  *   
  *     RequestBodyRegistration:
@@ -67,11 +77,36 @@
  *       allOf:
  *         - $ref: "#/components/schemas/ResponseBodyUser"
  *         - $ref: "#/components/schemas/ResponseBodyToken"
+ * 
+ *     LogoutResponseBody:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           description: A message from the server indicating if logout was successful or not
+ * 
+ *     LogoutResponseBodyError401:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           description: A message from the server indicating the reason for failure
+ * 
+ *     LogoutResponseBodyError400:
+ *       type: object
+ *       properties:
+ *         message:
+ *           type: string
+ *           description: A message from the server indicating the reason for failure      
+ * 
  */
 import express from 'express';
 
 /** Setup the router we will export */
 const route = express.Router();
+
+/** Import any middleware required */
+import { validateToken } from '../../../../middlewares/auth.middleware.js';
 
 /** Import the controller */
 import controller from '../../../../controllers/auth/auth.controller.js';
@@ -85,6 +120,11 @@ import controller from '../../../../controllers/auth/auth.controller.js';
  *     responses:
  *      200: 
  *       description: Returns an access token for the user
+ *       headers:
+ *          Set-Cookie:
+ *            schema:
+ *              type: string
+ *              example: refreshToken=4523452345.34523453rghsdfvWR.FQ5TQ345R4DF; Path=/; HttpOnly
  *       content:
  *         application/json:
  *           schema:
@@ -109,6 +149,11 @@ route.post('/login', controller.login);
  *     responses:
  *       200:
  *        description: Returns the registered details ( with id ) and access tokens to allow them to use the API without having to log in again
+ *        headers:
+ *          Set-Cookie:
+ *            schema:
+ *              type: string
+ *              example: refreshToken=4523452345.34523453rghsdfvWR.FQ5TQ345R4DF; Path=/; HttpOnly
  *        content:
  *          application/json:
  *            schema:
@@ -142,5 +187,43 @@ route.post('/login', controller.login);
  *               message: "Internal server error: Please try again later"
  */
 route.post('/registration', controller.register);
+
+/**
+ * @swagger
+ * /api/v1/auth/logout
+ *   post:
+ *     summary: Log out a user
+ *     description: Allows a user to log out of the system
+ *     security:
+ *      - bearerAuth: []
+ *      - refreshAuth: []
+ *     responses:
+ *       200:
+ *         description: Logged out successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/LogoutResponseBody"
+ *             example:
+ *               message: "Logout successful"
+ *       401:
+ *         description: Unauthorized access - missing access token or authorization header
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: "#/components/schemas/LogoutResponseBodyError401"
+ *             example:
+ *               message: "Auth failure - missing access token"  
+ * 
+ *       400:
+ *         description: Missing refresh token or cookie header
+ *         content:
+ *           application/json:
+ *             schema:
+ *                $ref: "#/components/schemas/LogoutResponseBodyError400"
+ *             example:
+ *                message: "Logout failure. Missing refresh token"
+ */
+route.post('/logout', validateToken, controller.logout);
 
 export default route;

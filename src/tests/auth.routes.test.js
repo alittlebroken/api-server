@@ -4,6 +4,7 @@ import argon2 from 'argon2';
 
 import config from '../config/config.js';
 import service from '../service/auth/auth.service.js';
+import { encodeToken } from "../utils/auth.utils.js";
 import app from '../app.js';
 import db, { User } from '@/db/database.js';
 
@@ -355,7 +356,7 @@ describe('AUTH Routes', () => {
         it('should return 500 for any other issue', async () => {
 
             /** Simulate database connection failure */
-            vi.spyOn(User, 'create').mockRejectedValue(() => {
+            vi.spyOn(User, 'create').mockRejectedValueOnce(() => {
                 return new Error("Database connection failure");
             })
 
@@ -380,6 +381,176 @@ describe('AUTH Routes', () => {
             expect(res.body).toBeDefined();
             expect(res.body).toHaveProperty('message');
             expect(res.body.message).toEqual("Internal Server Issue. Please try again later.");
+
+        });
+
+    });
+
+    describe('/auth/logout', () => {
+
+       beforeEach(async () => {
+
+            /** Seed the Users table before each test */
+            await User.create({
+                email: "testuser1@test.co.uk",
+                username: "testUser1",
+                password: await argon2.hash("testUser1"),
+                displayName: "Test User 1",
+                status: "active",
+                roles: "user"
+            });
+
+        });
+
+        afterEach(async () => {
+
+            /** Clear out the Users table for each test */
+            await db.truncate({ restartIdentity: true });
+            
+            /** In development we use sqlite so we have to 
+            *  restart the identities direct
+            */
+            await db.query(`DELETE from "sqlite_sequence" WHERE "name" = 'Users' `);
+
+        });
+        
+        it('should return status 200, remove the http only cookie and a message to say the user has been logged out', async () => {
+
+           /**
+            * Generate some tokens to use
+            */
+           const accessToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.jwt.secret, config.auth.jwt.expires);
+           const refreshToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.refresh.secret, config.auth.refresh.expires);
+
+           /** Execute the request */
+            const res = await request(app)
+            .post('/api/v1/auth/logout')
+            .set('Content-Type', 'application/json')
+            .set('Authorization', 'Bearer ' + accessToken.token)
+            .set('Cookie', "refreshToken=" + refreshToken.token)
+            .send();
+
+            /**
+             * Check the response is as expected
+             */
+            expect(res.statusCode).toBe(200);
+            expect(res.headers['content-type']).toMatch(/json/);
+
+            expect(res.headers['set-cookie'][0].split(";")[0]).toEqual("refreshToken=");
+
+            expect(res.body).toBeDefined();
+            expect(res.body).toHaveProperty('message');
+            expect(res.body.message).toEqual("Logout successful");
+
+        });
+
+        it('should return status 401, if the accessToken is missing', async () => {
+
+           /**
+            * Generate some tokens to use
+            */
+           const accessToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.jwt.secret, config.auth.jwt.expires);
+           const refreshToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.refresh.secret, config.auth.refresh.expires);
+
+           /** Execute the request */
+            const res = await request(app)
+            .post('/api/v1/auth/logout')
+            .set('Content-Type', 'application/json')
+            .set('Authorization', 'Bearer ')
+            .set('Cookie', "refreshToken=" + refreshToken.token)
+            .send();
+
+            /**
+             * Check the response is as expected
+             */
+            expect(res.statusCode).toBe(401);
+            expect(res.headers['content-type']).toMatch(/json/);
+
+            expect(res.body).toBeDefined();
+            expect(res.body).toHaveProperty('message');
+            expect(res.body.message).toEqual("Auth failure - Access token malformed");
+
+        });
+
+        it('should return status 401, if the authorization header is missing', async () => {
+
+           /**
+            * Generate some tokens to use
+            */
+           const accessToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.jwt.secret, config.auth.jwt.expires);
+           const refreshToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.refresh.secret, config.auth.refresh.expires);
+
+           /** Execute the request */
+            const res = await request(app)
+            .post('/api/v1/auth/logout')
+            .set('Content-Type', 'application/json')
+            .set('Cookie', "refreshToken=" + refreshToken.token)
+            .send();
+
+            /**
+             * Check the response is as expected
+             */
+            expect(res.statusCode).toBe(401);
+            expect(res.headers['content-type']).toMatch(/json/);
+
+            expect(res.body).toBeDefined();
+            expect(res.body).toHaveProperty('message');
+            expect(res.body.message).toEqual("Auth failure - missing access token");
+
+        });
+
+        it('should return status 400, if the refreshToken is missing or incorrect', async () => {
+
+           /**
+            * Generate some tokens to use
+            */
+           const accessToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.jwt.secret, config.auth.jwt.expires);
+           const refreshToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.refresh.secret, config.auth.refresh.expires);
+
+           /** Execute the request */
+            const res = await request(app)
+            .post('/api/v1/auth/logout')
+            .set('Content-Type', 'application/json')
+            .set('Authorization', 'Bearer ' + accessToken.token)
+            .set('Cookie', "refreshToken=")
+            .send();
+
+            /**
+             * Check the response is as expected
+             */
+            expect(res.statusCode).toBe(400);
+            expect(res.headers['content-type']).toMatch(/json/);
+
+            expect(res.body).toBeDefined();
+            expect(res.body).toHaveProperty('message');
+            expect(res.body.message).toEqual("Logout failure. Missing refresh token");
+
+        });
+
+        it('should return status 400, if the Cookie header missing', async () => {
+
+           /**
+            * Generate some tokens to use
+            */
+           const accessToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.jwt.secret, config.auth.jwt.expires);
+           const refreshToken = await encodeToken({ userId: 1, username: "testUser1", roles: "user", email: "testuser1@test.co.uk", displayName: "Test User 1", status: "active",}, config.auth.refresh.secret, config.auth.refresh.expires);
+
+           /** Execute the request */
+            const res = await request(app)
+            .post('/api/v1/auth/logout')
+            .set('Content-Type', 'application/json')
+            .set('Authorization', 'Bearer ' + accessToken.token)
+            .send();
+
+            /**
+             * Check the response is as expected
+             */
+            expect(res.statusCode).toBe(400);
+            expect(res.headers['content-type']).toMatch(/json/);
+
+            expect(res.body).toBeDefined();
+            expect(res.body).toHaveProperty('message');
+            expect(res.body.message).toEqual("Logout failure. Missing refresh token");
 
         });
 
