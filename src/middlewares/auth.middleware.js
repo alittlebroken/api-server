@@ -25,6 +25,12 @@ export const validateToken = async (req, res, next) => {
             return res.status(401).json({ message: 'Auth failure - missing access token' });
         }
 
+        /** Verify the refresh token */
+        if(!req.cookies.refreshToken){
+            logger.log('error', 'Auth failure - missing refresh token');
+            return res.status(401).json({ message: 'Auth failure - missing refresh token' });
+        }
+
         const accessToken = token.split(' ')[1];
         const decodedToken = await jwt.verify(accessToken, config.auth.jwt.secret);
         
@@ -35,6 +41,9 @@ export const validateToken = async (req, res, next) => {
             roles: decodedToken.roles,
             status: decodedToken.status
         }
+
+        const decodedRefreshToken = jwt.verify(req.cookies.refreshToken, config.auth.refresh.secret);
+
         next();
 
     } catch (err) {
@@ -43,17 +52,16 @@ export const validateToken = async (req, res, next) => {
 
         /** Check the error message */
         if(err.name === "TokenExpiredError"){
-            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token expired"');
-            return res.status(401).json({ message: 'Auth failure - Access token expired' });
+            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Auth token expired"');
+            return res.status(401).json({ message: 'Auth failure - Auth token expired' });
         }
         else if (err.name === "JsonWebTokenError"){
-            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token malformed"');
-            return res.status(401).json({ message: 'Auth failure - Access token malformed' });
+            res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Auth token malformed"');
+            return res.status(401).json({ message: 'Auth failure - Auth token malformed' });
         } else {
             return res.status(500).json({ message: 'Internal Server Failure. Please try again later.'})
         }
 
-        
     }
 
 };

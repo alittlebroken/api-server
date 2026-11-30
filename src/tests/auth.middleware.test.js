@@ -30,7 +30,7 @@ describe('Auth Middleware', () => {
             /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { user: {}, cookies: {}, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { user: {}, cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { cookies: { set: vi.fn() }};
             const next = vi.fn();
 
@@ -59,7 +59,7 @@ describe('Auth Middleware', () => {
             /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { cookies: {}, headers: { "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
             const next = vi.fn();
 
@@ -76,6 +76,37 @@ describe('Auth Middleware', () => {
             expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Missing access token"');
             expect(res.status).toHaveBeenCalledWith(401);
             expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - missing access token" });
+
+        });
+
+        it('should return 401 if the refresh token is missing', async () => {
+
+            /**
+             * Generate the variables used to pass to the middleware for testing
+             */
+            const userPayload = { id: 1, username: "testuser1", password: "testuser1", email: "testuser1@test.co.uk", roles: "user", status: "active" };
+            const bearerToken = jwt.sign(userPayload, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires } );
+            const refreshToken = jwt.sign(userPayload, config.auth.refresh.secret, { expiresIn: config.auth.refresh.expires });
+
+            /**
+             * Generate the req, res and next objects to pass to the middleware 
+             */
+            const req = { cookies: { }, headers: { "authorization": "Bearer " + bearerToken , "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
+            const next = vi.fn();
+
+            /** 
+             * Execute the middleware
+             */
+            await validateToken(req, res, next);
+
+            /** 
+             * Check the middleware was executed and ran as expected
+             */
+            expect(req.user).not.toBeDefined();
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - missing refresh token" });
 
         });
 
@@ -91,7 +122,7 @@ describe('Auth Middleware', () => {
            /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { cookies: {}, headers: { "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
             const next = vi.fn();
 
@@ -112,7 +143,7 @@ describe('Auth Middleware', () => {
 
         });
 
-        it('should return 401 if the token has expired', async () => {
+        it('should return 401 if the access token has expired', async () => {
 
             /**
              * Generate the variables used to pass to the middleware for testing
@@ -124,7 +155,7 @@ describe('Auth Middleware', () => {
             /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { cookies: {}, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
             const next = vi.fn();
 
@@ -138,9 +169,40 @@ describe('Auth Middleware', () => {
              */
             expect(res.user).not.toBeDefined();
             expect(next).not.toHaveBeenCalled();
-            expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token expired"');
+            expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Auth token expired"');
             expect(res.status).toHaveBeenCalledWith(401);
-            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Access token expired" });
+            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Auth token expired" });
+
+        });
+
+        it('should return 401 if the refresh token has expired', async () => {
+
+            /**
+             * Generate the variables used to pass to the middleware for testing
+             */
+            const userPayload = { id: 1, username: "testuser1", password: "testuser1", email: "testuser1@test.co.uk", roles: "user", status: "active" };
+            const bearerToken = jwt.sign(userPayload, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires } );
+            const refreshToken = jwt.sign(userPayload, config.auth.refresh.secret, { expiresIn: -1 });
+
+            /**
+             * Generate the req, res and next objects to pass to the middleware 
+             */
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
+            const next = vi.fn();
+
+            /** 
+             * Execute the middleware
+             */
+            await validateToken(req, res, next);
+
+            /** 
+             * Check the middleware was executed and ran as expected
+             */
+            expect(res.user).not.toBeDefined();
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Auth token expired" });
 
         });
 
@@ -156,7 +218,7 @@ describe('Auth Middleware', () => {
             /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { cookies: {}, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
             const next = vi.fn();
 
@@ -170,9 +232,41 @@ describe('Auth Middleware', () => {
              */
             expect(res.user).not.toBeDefined();
             expect(next).not.toHaveBeenCalled();
-            expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Access token malformed"');
+            expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Auth token malformed"');
             expect(res.status).toHaveBeenCalledWith(401);
-            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Access token malformed" });
+            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Auth token malformed" });
+
+        });
+
+        it('should return 401 if the refresh token is malformed', async () => {
+
+            /**
+             * Generate the variables used to pass to the middleware for testing
+             */
+            const userPayload = { id: 1, username: "testuser1", password: "testuser1", email: "testuser1@test.co.uk", roles: "user", status: "active" };
+            const bearerToken = jwt.sign(userPayload, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires } );
+            const refreshToken = jwt.sign(userPayload, "pineappleRimCup", { expiresIn: config.auth.refresh.expires });
+
+            /**
+             * Generate the req, res and next objects to pass to the middleware 
+             */
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const res = { set: vi.fn(), cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
+            const next = vi.fn();
+
+            /** 
+             * Execute the middleware
+             */
+            await validateToken(req, res, next);
+
+            /** 
+             * Check the middleware was executed and ran as expected
+             */
+            expect(res.user).not.toBeDefined();
+            expect(next).not.toHaveBeenCalled();
+            expect(res.set).toHaveBeenCalledWith("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Auth token malformed"');
+            expect(res.status).toHaveBeenCalledWith(401);
+            expect(res.json).toHaveBeenCalledWith({ message: "Auth failure - Auth token malformed" });
 
         });
 
@@ -188,7 +282,7 @@ describe('Auth Middleware', () => {
             /**
              * Generate the req, res and next objects to pass to the middleware 
              */
-            const req = { cookies: {}, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
+            const req = { cookies: { refreshToken: refreshToken }, headers: { "authorization": `Bearer ${bearerToken}`, "Set-Cookie": `refreshToken=${refreshToken}; HttpOnly;Secure=false`}};
             const res = { cookies: { set: vi.fn() }, status: vi.fn().mockReturnThis(), json: vi.fn() };
             const next = vi.fn();
 
