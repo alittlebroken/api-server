@@ -18,7 +18,7 @@ export const validateToken = async (req, res, next) => {
 
         /** Extract the bearer token */
         const token = req.headers['authorization'];
-
+        console.table(token)
         if(!token){
             logger.log('error', 'Auth failure - missing access token');
             res.set("WWW-Authentication", 'Bearer, error="invalid_token", error_description="Missing access token"');
