@@ -141,6 +141,46 @@ const controller = {
         }
 
     },
+
+    logout: async (req, res, next) => {
+
+        try {
+
+            /** 
+             * Check the access token has been set
+             */
+           if(!req.headers['authorization']){
+                logger.log('error', "Logout failure. Missing auth header");
+                return res.status(400).json({ message: "Logout failure. Missing auth header" })
+           }
+           const token = req.headers['authorization'];
+
+           const accessToken = token.split(" ")[1];
+           if(!accessToken){
+            logger.log('error', "Logout failure. Missing token from header");
+            return res.status(400).json({ message: "Logout failure. Missing token from header" })
+           }
+
+           /**
+            * Check for the existence of the refresh token and clear it out
+            *  */
+           if(!req.cookies.refreshToken){
+            logger.log('error', "Logout failure. Missing refreshToken");
+            return res.status(400).json({ message: "Logout failure. Missing refresh token" })
+           }
+
+           res.clearCookie("refreshToken", {
+                httpOnly: true,
+                secure: config.application.mode === 'production' ? true : false,
+            });
+
+            return res.status(200).json({ message: "Logout successful" })
+
+        } catch(err) {
+            logger.log('error', err.message);
+        }
+
+    },
 }
 
 export default controller;

@@ -527,4 +527,194 @@ describe('Auth controller', () => {
 
     });
 
+    describe('logout', () => {
+
+        beforeEach(async () => {
+
+            /**
+            * Create a default user
+            */
+            await User.create({
+                email: "testuser1@test.co.uk",
+                username: "testUser1",
+                password: await argon2.hash("testUser1"),
+                displayName: "Test User 1",
+                status: "active",
+                roles: "user"
+            });
+
+        });
+
+        afterEach(async () => {
+            await db.truncate({ restartIdentity: true });
+
+            /** In development we use sqllite so we have to 
+             *  restart the identities direct
+             */
+            await db.query(`DELETE from "sqlite_sequence" WHERE "name" = 'Users' `);
+        });
+
+        it('should logout the user and return status 200 and clear the http cookie', async () => {
+
+            /**
+             * Generate some tokens
+             */
+            const accessToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires});
+
+            const refreshToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.refresh.secret, { expiresIn: config.auth.refresh.expires});
+
+            /**
+             * Mock the req, res and next objects
+             */
+            const req = { user: {}, headers: { "authorization": "Bearer " + accessToken, "Cookie": refreshToken }, cookies: { refreshToken: refreshToken} };
+            const res = { cookies: { set: vi.fn() }, clearCookie: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn()};
+            const next = vi.fn();
+
+            /** Execute the controller method we are testing */
+            await controller.logout(req, res, next);
+
+            /** Check the controller was executed as we expected */
+            expect(next).not.toHaveBeenCalled();
+            expect(res.clearCookie).toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(200);
+            expect(res.json).toHaveBeenCalledWith({ message: "Logout successful"});
+
+        });
+
+        it('should return status 400 if access token is missing from header', async () => {
+
+            /**
+             * Generate some tokens
+             */
+            const accessToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires});
+
+            const refreshToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.refresh.secret, { expiresIn: config.auth.refresh.expires});
+
+            /**
+             * Mock the req, res and next objects
+             */
+            const req = { user: {}, headers: { "authorization": "Bearer ", "Cookie": refreshToken }, cookies: { refreshToken: refreshToken} };
+            const res = { cookies: { set: vi.fn() }, clearCookie: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn()};
+            const next = vi.fn();
+
+            /** Execute the controller method we are testing */
+            await controller.logout(req, res, next);
+
+            /** Check the controller was executed as we expected */
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(400);
+            expect(res.json).toHaveBeenCalledWith({ message: "Logout failure. Missing token from header"});
+
+        });
+
+        it('should return status 400 if Bearer header is missing', async () => {
+
+            /**
+             * Generate some tokens
+             */
+            const accessToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires});
+
+            const refreshToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.refresh.secret, { expiresIn: config.auth.refresh.expires});
+
+            /**
+             * Mock the req, res and next objects
+             */
+            const req = { user: {}, headers: { "Cookie": refreshToken } };
+            const res = { cookies: { set: vi.fn() }, clearCookie: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn()};
+            const next = vi.fn();
+
+            /** Execute the controller method we are testing */
+            await controller.logout(req, res, next);
+
+            /** Check the controller was executed as we expected */
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(400);
+            expect(res.json).toHaveBeenCalledWith({ message: "Logout failure. Missing auth header"});
+
+        });
+
+        it('should return status 400 if refresh token is missing', async () => {
+
+            /**
+             * Generate some tokens
+             */
+            const accessToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.jwt.secret, { expiresIn: config.auth.jwt.expires});
+
+            const refreshToken = await encodeToken({ 
+                id: 1, 
+                username: "testUser1", 
+                email: "testuser1@test.co.uk", 
+                displayName: "Test User 1", 
+                status: "active", 
+                roles: "user"
+            }, config.auth.refresh.secret, { expiresIn: config.auth.refresh.expires});
+
+            /**
+             * Mock the req, res and next objects
+             */
+            const req = { user: {}, headers: { "authorization": "Bearer " + accessToken, "cookie": "" }, cookies: {} };
+            const res = { cookies: { set: vi.fn() }, clearCookie: vi.fn(), status: vi.fn().mockReturnThis(), json: vi.fn()};
+            const next = vi.fn();
+
+            /** Execute the controller method we are testing */
+            await controller.logout(req, res, next);
+
+            /** Check the controller was executed as we expected */
+            expect(next).not.toHaveBeenCalled();
+            expect(res.status).toHaveBeenCalledWith(400);
+            expect(res.json).toHaveBeenCalledWith({ message: "Logout failure. Missing refresh token"});
+
+        });
+
+    })
+
 });
